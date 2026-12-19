@@ -31,6 +31,8 @@ from .modules.planner_service import planner_service
 from .modules.contact_service import contact_service
 from .modules.game_service import game_service
 from .modules.system_service import system_service
+from .modules.workspace_service import workspace_service
+from .modules.files_service import files_service
 
 logger = logging.getLogger("BackendBridge")
 
@@ -44,10 +46,37 @@ class BackendBridge(QObject):
 
     # Optional signals for asynchronous telemetry broadcasts
     telemetryUpdated = Signal(str)
+    # Native privacy-browser state stream (JSON events) and generic app events
+    browserEvent = Signal(str)
+    appEvent = Signal(str)
+    # Native HTTP results for requests the browser cannot make (Origin-sensitive APIs)
+    fetchDone = Signal(str, int, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._window = None
+        self._view = None
+        self._tray = None
+        self.privacy_browser = None
         logger.info("BackendBridge initialized and ready for QWebChannel connections.")
+
+    def attach_window(self, window, view, tray=None) -> None:
+        """Called by the application shell once the main window and UI view exist."""
+        from .privacy_browser import PrivacyBrowserController
+        self._window = window
+        self._view = view
+        self._tray = tray
+        self.privacy_browser = PrivacyBrowserController(self)
+        self.privacy_browser.attach(view)
+        self.privacy_browser.event.connect(self.browserEvent.emit)
+        try:
+            rows = db_manager.execute_query("browser.db", "SELECT domain FROM blocked_domains")
+            self.privacy_browser.load_user_blocklist([r["domain"] for r in rows])
+        except Exception as e:
+            logger.warning(f"Could not load user blocklist: {e}")
+        saved = workspace_service.kv_get("browser.options")
+        if isinstance(saved, dict):
+            self.privacy_browser.set_options(saved)
 
     def _safe_json(self, data: Any) -> str:
         """
@@ -124,11 +153,14 @@ class BackendBridge(QObject):
 
     @Slot(str, result=bool)
     def setActiveSearchEngine(self, engine_name: str) -> bool:
-        return browser_service.set_active_engine(engine_name)
+        return browser_service.set_privacy_setting("active_search_engine", engine_name)
 
     @Slot(str, result=str)
     def getSearchUrl(self, query: str) -> str:
-        return browser_service.get_search_url_for_query(query)
+        from urllib.parse import quote_plus
+        from .privacy_browser import SEARCH_ENGINES
+        engine = browser_service.get_privacy_settings().get("active_search_engine", "DuckDuckGo")
+        return SEARCH_ENGINES.get(engine, SEARCH_ENGINES["DuckDuckGo"]).replace("{q}", quote_plus(query))
 
     # =========================================================================
     # 3. NOTEPAD SUBSYSTEM SLOTS
@@ -147,6 +179,14 @@ class BackendBridge(QObject):
         nid = None if note_id <= 0 else note_id
         saved = notepad_service.save_note(nid, title, content, tags, is_pinned)
         return self._safe_json(saved)
+
+    @Slot(str, result=str)
+    def saveNoteFull(self, data_json: str) -> str:
+        return self._safe_json(notepad_service.save_note_full(json.loads(data_json)))
+
+    @Slot(result=str)
+    def listAllNotes(self) -> str:
+        return self._safe_json(notepad_service.list_all_notes())
 
     @Slot(int, result=bool)
     def deleteNote(self, note_id: int) -> bool:
@@ -170,12 +210,19 @@ class BackendBridge(QObject):
 
     @Slot(int, result=bool)
     def recordMusicPlay(self, track_id: int) -> bool:
-        music_service.increment_play_count(track_id)
+        db_manager.execute_non_query("music.db", "UPDATE tracks SET play_count = play_count + 1 WHERE id = ?", (track_id,))
         return True
 
     @Slot(str, result=int)
     def scanMusicDirectory(self, folder_path: str) -> int:
-        return music_service.scan_directory(folder_path)
+        added = 0
+        for f in files_service.list_media(folder_path, "audio", True):
+            try:
+                music_service.register_local_audio(f["path"])
+                added += 1
+            except Exception:
+                pass
+        return added
 
     # =========================================================================
     # 5. VIDEO SUBSYSTEM SLOTS
@@ -241,7 +288,7 @@ class BackendBridge(QObject):
 
     @Slot(int, result=bool)
     def recordRadioListen(self, station_id: int) -> bool:
-        radio_service.record_listen(station_id)
+        db_manager.execute_non_query("radio.db", "UPDATE stations SET click_count = click_count + 1 WHERE id = ?", (station_id,))
         return True
 
     @Slot(str, str, str, str, result=str)
@@ -272,7 +319,7 @@ class BackendBridge(QObject):
 
     @Slot(int, result=bool)
     def markNewsRead(self, article_id: int) -> bool:
-        news_service.mark_read(article_id)
+        news_service.mark_as_read(article_id)
         return True
 
     @Slot(str, int, result=str)
@@ -372,11 +419,15 @@ class BackendBridge(QObject):
 
     @Slot(str, float, float, str, str, result=str)
     def addWaypoint(self, name: str, latitude: float, longitude: float, category: str, notes: str) -> str:
-        return self._safe_json(maps_service.add_waypoint(name, latitude, longitude, category, notes))
+        return self._safe_json(maps_service.save_waypoint(name, latitude, longitude, category, notes))
 
     # =========================================================================
     # 14. WORLD MONITOR SUBSYSTEM SLOTS
     # =========================================================================
+    @Slot(int, result=bool)
+    def deleteWaypoint(self, waypoint_id: int) -> bool:
+        return maps_service.delete_waypoint(waypoint_id)
+
     @Slot(result=str)
     def getWorldMonitorSummary(self) -> str:
         return self._safe_json(world_monitor_service.get_world_monitor_summary())
@@ -396,7 +447,8 @@ class BackendBridge(QObject):
 
     @Slot(result=str)
     def getIssTelemetry(self) -> str:
-        return self._safe_json(world_monitor_service.get_iss_telemetry())
+        from .modules.world_monitor_service import OrbitalMechanicsEngine
+        return self._safe_json(OrbitalMechanicsEngine.calculate_iss_kinematics())
 
     @Slot(result=str)
     def getCyberVectors(self) -> str:
@@ -412,7 +464,7 @@ class BackendBridge(QObject):
     @Slot(str, result=str)
     def createTask(self, data_json: str) -> str:
         data = json.loads(data_json)
-        return self._safe_json(planner_service.create_task(data))
+        return self._safe_json(planner_service.save_task(data))
 
     @Slot(int, str, result=str)
     def updateTaskStatus(self, task_id: int, status: str) -> str:
@@ -754,28 +806,24 @@ class BackendBridge(QObject):
 
     @Slot(str, int, result=str)
     def searchWorkstationContent(self, query: str, limit: int = 10) -> str:
-        """Global Okapi BM25 cross-enclave search over local notepad notes and documents."""
-        from .core.search_indexer import InvertedIndex
+        """Cross-module full-text search over notes, tasks, contacts and calendar events."""
+        q = (query or "").strip()
+        if len(q) < 2:
+            return self._safe_json({"query": q, "count": 0, "results": []})
+        like = f"%{q}%"
+        results = []
         try:
-            indexer = InvertedIndex()
-            # Index notepad notes
-            notes = notepad_service.get_all_notes()
-            for note in notes:
-                doc_id = f"note_{note.get('id')}"
-                content = f"{note.get('title', '')} {note.get('content', '')}"
-                indexer.add_document(doc_id, content, metadata={"type": "note", "title": note.get("title"), "id": note.get("id")})
-
-            # Index documents
-            docs = document_service.get_all_documents()
-            for doc in docs:
-                doc_id = f"doc_{doc.get('id')}"
-                content = f"{doc.get('title', '')} {doc.get('content', '')} {doc.get('tags', '')}"
-                indexer.add_document(doc_id, content, metadata={"type": "document", "title": doc.get("title"), "id": doc.get("id")})
-
-            results = indexer.search_bm25(query, limit=limit)
-            return self._safe_json({"query": query, "count": len(results), "results": results})
+            for r in db_manager.execute_query("notepad.db", "SELECT id, title, substr(content,1,160) AS snippet, updated_at FROM notes WHERE title LIKE ? OR content LIKE ? OR tags LIKE ? ORDER BY updated_at DESC LIMIT ?", (like, like, like, limit)):
+                results.append({"type": "note", "id": r["id"], "title": r["title"], "snippet": r["snippet"]})
+            for r in db_manager.execute_query("planner.db", "SELECT id, title, status, due_date FROM tasks WHERE title LIKE ? OR description LIKE ? OR tags LIKE ? ORDER BY id DESC LIMIT ?", (like, like, like, limit)):
+                results.append({"type": "task", "id": r["id"], "title": r["title"], "snippet": f"{r['status']} · due {r['due_date'] or '—'}"})
+            for r in db_manager.execute_query("contacts.db", "SELECT id, first_name, last_name, organization, email_primary FROM contacts WHERE first_name LIKE ? OR last_name LIKE ? OR organization LIKE ? OR email_primary LIKE ? OR phone_primary LIKE ? LIMIT ?", (like, like, like, like, like, limit)):
+                results.append({"type": "contact", "id": r["id"], "title": f"{r['first_name']} {r['last_name']}".strip(), "snippet": r["organization"] or r["email_primary"] or ""})
+            for r in db_manager.execute_query("calendar.db", "SELECT id, title, start_time FROM events WHERE title LIKE ? OR description LIKE ? OR location LIKE ? ORDER BY start_time DESC LIMIT ?", (like, like, like, limit)):
+                results.append({"type": "event", "id": r["id"], "title": r["title"], "snippet": r["start_time"]})
         except Exception as e:
-            return self._safe_json({"query": query, "count": 0, "results": [], "error": str(e)})
+            logger.error(f"search failed: {e}")
+        return self._safe_json({"query": q, "count": len(results), "results": results[: max(1, limit) * 2]})
 
     @Slot(result=str)
     def getStorageAudit(self) -> str:
@@ -871,6 +919,333 @@ class BackendBridge(QObject):
     def searchWebIntelligence(self, query: str, engine: str = "DuckDuckGo") -> str:
         """Instant zero-tracking search cards and knowledge abstracts."""
         return self._safe_json(browser_service.instant_search(query, engine=engine))
+
+
+    # =========================================================================
+    # NATIVE HTTP (off the UI thread; results delivered through fetchDone)
+    # =========================================================================
+    _http_pool = None
+
+    @Slot(str, str, str)
+    def nativeFetch(self, req_id: str, url: str, headers_json: str = "{}") -> None:
+        """GET a URL from Python in a worker thread. Used for APIs that reject browser
+        requests carrying an Origin header (e.g. api.worldbank.org behind Cloudflare)."""
+        import urllib.request
+        from concurrent.futures import ThreadPoolExecutor
+        if BackendBridge._http_pool is None:
+            BackendBridge._http_pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="aether-http")
+        if not url.startswith(("http://", "https://")):
+            self.fetchDone.emit(req_id, 0, "unsupported scheme")
+            return
+        try:
+            extra = json.loads(headers_json or "{}")
+        except ValueError:
+            extra = {}
+
+        def work():
+            try:
+                hdrs = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                        "Accept": "application/json, text/xml, */*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}
+                hdrs.update({k: v for k, v in extra.items() if isinstance(k, str) and isinstance(v, str)})
+                req = urllib.request.Request(url, headers=hdrs)
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    raw = r.read(25 * 1024 * 1024)
+                    charset = r.headers.get_content_charset() or "utf-8"
+                    self.fetchDone.emit(req_id, r.status, raw.decode(charset, "replace"))
+            except urllib.error.HTTPError as e:
+                self.fetchDone.emit(req_id, e.code, "")
+            except Exception as e:
+                self.fetchDone.emit(req_id, 0, str(e))
+        BackendBridge._http_pool.submit(work)
+
+    @Slot(str, str)
+    def icyMeta(self, req_id: str, url: str) -> None:
+        """Read the current 'StreamTitle' (now-playing song) from a SHOUTcast/Icecast stream in a worker thread."""
+        import re as _re
+        import urllib.request
+        from concurrent.futures import ThreadPoolExecutor
+        if BackendBridge._http_pool is None:
+            BackendBridge._http_pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="aether-http")
+
+        def work():
+            try:
+                req = urllib.request.Request(url, headers={"Icy-MetaData": "1", "User-Agent": "AetherRadio/2.0"})
+                with urllib.request.urlopen(req, timeout=12) as r:
+                    metaint = int(r.headers.get("icy-metaint") or 0)
+                    info = {"name": r.headers.get("icy-name") or "", "genre": r.headers.get("icy-genre") or "",
+                            "bitrate": r.headers.get("icy-br") or "", "type": r.headers.get("content-type") or ""}
+                    title = ""
+                    if metaint:
+                        r.read(metaint)
+                        n = r.read(1)
+                        if n:
+                            raw = r.read(n[0] * 16).rstrip(b"\x00").decode("utf-8", "replace")
+                            m = _re.search(r"StreamTitle='(.*?)';", raw)
+                            title = m.group(1).strip() if m else ""
+                    info["title"] = title
+                    self.fetchDone.emit(req_id, 200, json.dumps(info))
+            except Exception as e:
+                self.fetchDone.emit(req_id, 0, str(e))
+        BackendBridge._http_pool.submit(work)
+
+    # =========================================================================
+    # WORKSPACE STORE (settings + schemaless collections)
+    # =========================================================================
+    @Slot(result=str)
+    def kvGetAll(self) -> str:
+        return self._safe_json(workspace_service.kv_get_all())
+
+    @Slot(str, str, result=bool)
+    def kvSet(self, key: str, value_json: str) -> bool:
+        try:
+            return workspace_service.kv_set(key, value_json)
+        except Exception as e:
+            logger.error(f"kvSet failed for {key}: {e}")
+            return False
+
+    @Slot(str, result=bool)
+    def kvDelete(self, key: str) -> bool:
+        return workspace_service.kv_delete(key)
+
+    @Slot(str, result=str)
+    def storeList(self, collection: str) -> str:
+        return self._safe_json(workspace_service.list_items(collection))
+
+    @Slot(str, str, result=str)
+    def storePut(self, collection: str, data_json: str) -> str:
+        try:
+            return self._safe_json(workspace_service.put_item(collection, data_json))
+        except Exception as e:
+            return self._safe_json({"error": str(e)})
+
+    @Slot(str, str, result=int)
+    def storePutMany(self, collection: str, items_json: str) -> int:
+        try:
+            return workspace_service.put_many(collection, items_json)
+        except Exception as e:
+            logger.error(f"storePutMany failed: {e}")
+            return 0
+
+    @Slot(str, str, result=bool)
+    def storeDelete(self, collection: str, item_id: str) -> bool:
+        return workspace_service.delete_item(collection, item_id)
+
+    @Slot(str, result=int)
+    def storeClear(self, collection: str) -> int:
+        return workspace_service.clear_collection(collection)
+
+    @Slot(result=str)
+    def exportWorkspace(self) -> str:
+        return self._safe_json(workspace_service.export_all())
+
+    @Slot(str, result=str)
+    def importWorkspace(self, payload_json: str) -> str:
+        try:
+            return self._safe_json(workspace_service.import_all(payload_json))
+        except Exception as e:
+            return self._safe_json({"error": str(e)})
+
+    # =========================================================================
+    # FILES, MEDIA & NATIVE DIALOGS
+    # =========================================================================
+    def _guard(self, fn, *args):
+        try:
+            return self._safe_json(fn(*args))
+        except Exception as e:
+            logger.warning(f"{getattr(fn, '__name__', 'call')} failed: {e}")
+            return self._safe_json({"error": str(e)})
+
+    @Slot(str, str, result=str)
+    def openFilesDialog(self, title: str = "Select Files", filter_pattern: str = "All Files (*)") -> str:
+        paths, _ = QFileDialog.getOpenFileNames(self._window, title or "Select Files", os.path.expanduser("~"), filter_pattern)
+        return self._safe_json(paths or [])
+
+    @Slot(str, result=str)
+    def openFolderDialog(self, title: str = "Select Folder") -> str:
+        path = QFileDialog.getExistingDirectory(self._window, title or "Select Folder", os.path.expanduser("~"))
+        return path or ""
+
+    @Slot(str, str, result=str)
+    def saveFileDialog(self, suggested_name: str, filter_pattern: str = "All Files (*)") -> str:
+        start = os.path.join(os.path.expanduser("~"), suggested_name or "untitled")
+        path, _ = QFileDialog.getSaveFileName(self._window, "Save As", start, filter_pattern)
+        return path or ""
+
+    @Slot(str, str, str, result=str)
+    def saveTextAs(self, suggested_name: str, filter_pattern: str, content: str) -> str:
+        path = self.saveFileDialog(suggested_name, filter_pattern)
+        if not path:
+            return self._safe_json({"cancelled": True})
+        return self._guard(files_service.write_text, path, content)
+
+    @Slot(str, str, str, result=str)
+    def saveDataUrlAs(self, suggested_name: str, filter_pattern: str, data_url: str) -> str:
+        path = self.saveFileDialog(suggested_name, filter_pattern)
+        if not path:
+            return self._safe_json({"cancelled": True})
+        return self._guard(files_service.write_data_url, path, data_url)
+
+    @Slot(str, str, result=str)
+    def writeDataUrl(self, path: str, data_url: str) -> str:
+        return self._guard(files_service.write_data_url, path, data_url)
+
+    @Slot(str, result=str)
+    def readTextFile(self, path: str) -> str:
+        return self._guard(files_service.read_text, path)
+
+    @Slot(str, result=str)
+    def statPath(self, path: str) -> str:
+        return self._guard(files_service.stat, path)
+
+    @Slot(str, str, bool, result=str)
+    def listMediaFiles(self, folder: str, kind: str = "audio", recursive: bool = True) -> str:
+        return self._guard(files_service.list_media, folder, kind, recursive)
+
+    @Slot(str, bool, result=str)
+    def readAudioMeta(self, path: str, include_cover: bool = True) -> str:
+        return self._guard(files_service.read_audio_meta, path, include_cover)
+
+    @Slot(str, result=str)
+    def findSidecars(self, path: str) -> str:
+        return self._guard(files_service.find_sidecars, path)
+
+    @Slot(str, result=str)
+    def loadDocument(self, path: str) -> str:
+        return self._guard(files_service.load_document, path)
+
+    @Slot(str, result=str)
+    def pdfText(self, path: str) -> str:
+        return self._guard(files_service.pdf_text, path)
+
+    @Slot(str, result=str)
+    def imageInfo(self, path: str) -> str:
+        return self._guard(files_service.image_info, path)
+
+    @Slot(str, int, result=str)
+    def imageThumbnail(self, path: str, size: int = 360) -> str:
+        try:
+            return files_service.thumbnail(path, size)
+        except Exception:
+            return path
+
+    @Slot(str, result=bool)
+    def revealInFolder(self, path: str) -> bool:
+        try:
+            return QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(os.path.abspath(path))))
+        except Exception:
+            return False
+
+    # =========================================================================
+    # SHELL: notifications, zoom, window
+    # =========================================================================
+    @Slot(str, str, result=bool)
+    def notify(self, title: str, body: str) -> bool:
+        """Desktop notification through the system tray (falls back silently)."""
+        try:
+            if self._tray is not None and self._tray.isVisible():
+                self._tray.showMessage(title, body)
+                return True
+        except Exception as e:
+            logger.debug(f"notify failed: {e}")
+        return False
+
+    @Slot(float, result=bool)
+    def setUiZoom(self, factor: float) -> bool:
+        if self._view is not None:
+            self._view.setZoomFactor(max(0.5, min(2.0, factor)))
+            return True
+        return False
+
+    @Slot(result=bool)
+    def toggleFullscreen(self) -> bool:
+        if self._window is not None:
+            self._window.toggle_fullscreen()
+            return self._window.isFullScreen()
+        return False
+
+    # =========================================================================
+    # NATIVE PRIVACY BROWSER
+    # =========================================================================
+    @Slot(float, float, float, float, bool)
+    def pbSetGeometry(self, x: float, y: float, w: float, h: float, visible: bool) -> None:
+        if self.privacy_browser:
+            self.privacy_browser.set_geometry(x, y, w, h, visible)
+
+    @Slot(str, result=str)
+    def pbNewTab(self, url: str = "") -> str:
+        return self.privacy_browser.new_tab(url) if self.privacy_browser else ""
+
+    @Slot(str)
+    def pbCloseTab(self, tab_id: str) -> None:
+        if self.privacy_browser:
+            self.privacy_browser.close_tab(tab_id)
+
+    @Slot(str)
+    def pbActivate(self, tab_id: str) -> None:
+        if self.privacy_browser:
+            self.privacy_browser.activate(tab_id)
+
+    @Slot(str, int)
+    def pbMoveTab(self, tab_id: str, index: int) -> None:
+        if self.privacy_browser:
+            self.privacy_browser.move_tab(tab_id, index)
+
+    @Slot(str)
+    def pbNavigate(self, text: str) -> None:
+        if self.privacy_browser:
+            self.privacy_browser.navigate(text)
+
+    @Slot(str, str)
+    def pbAction(self, name: str, arg: str = "") -> None:
+        if self.privacy_browser:
+            self.privacy_browser.action(name, arg)
+
+    @Slot(str, result=str)
+    def pbSetOptions(self, patch_json: str) -> str:
+        if not self.privacy_browser:
+            return "{}"
+        opts = self.privacy_browser.set_options(json.loads(patch_json))
+        workspace_service.kv_set("browser.options", json.dumps(opts))
+        return self._safe_json(opts)
+
+    @Slot(result=str)
+    def pbGetState(self) -> str:
+        return self._safe_json(self.privacy_browser.get_state() if self.privacy_browser else {})
+
+    @Slot(result=str)
+    def pbShieldLog(self) -> str:
+        return self._safe_json(self.privacy_browser.get_shield_log() if self.privacy_browser else {})
+
+    @Slot(result=str)
+    def pbHistory(self) -> str:
+        return self._safe_json(self.privacy_browser.history[::-1] if self.privacy_browser else [])
+
+    @Slot(bool)
+    def pbClearData(self, burn: bool = False) -> None:
+        if self.privacy_browser:
+            self.privacy_browser.clear_data(burn)
+
+    @Slot(result=str)
+    def pbBlocklist(self) -> str:
+        rows = db_manager.execute_query("browser.db", "SELECT id, domain, category FROM blocked_domains ORDER BY domain")
+        return self._safe_json(rows)
+
+    @Slot(str, result=bool)
+    def pbAddBlocked(self, domain: str) -> bool:
+        d = (domain or "").strip().lower().replace("https://", "").replace("http://", "").strip("/")
+        if not d:
+            return False
+        db_manager.execute_non_query("browser.db", "INSERT OR IGNORE INTO blocked_domains (domain, category) VALUES (?, 'User')", (d,))
+        if self.privacy_browser:
+            self.privacy_browser.blocklist.add(d)
+        return True
+
+    @Slot(str, result=bool)
+    def pbRemoveBlocked(self, domain: str) -> bool:
+        db_manager.execute_non_query("browser.db", "DELETE FROM blocked_domains WHERE domain = ?", (domain,))
+        if self.privacy_browser:
+            self.privacy_browser.blocklist.discard(domain)
+        return True
 
 
 # Global singleton instance

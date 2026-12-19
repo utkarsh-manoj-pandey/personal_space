@@ -17,7 +17,7 @@ def test_bridge_system_and_diagnostics_slots():
 
     audit_raw = backend_bridge.getStorageAudit()
     audit = json.loads(audit_raw)
-    assert audit.get("total_databases") == 17
+    assert audit.get("total_databases") == 18
     assert "combined_storage_mb" in audit
     assert "total_records_stored" in audit
 

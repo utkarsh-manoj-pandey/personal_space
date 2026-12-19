@@ -13,7 +13,7 @@ from backend.bridge import backend_bridge
 
 def test_17_databases_exist():
     """Verify all 17 isolated SQLite databases are present on disk."""
-    assert len(db_manager.DATABASE_NAMES) == 17
+    assert len(db_manager.DATABASE_NAMES) == 18
     for db_name in db_manager.DATABASE_NAMES:
         db_path = db_manager.get_db_path(db_name)
         assert os.path.exists(db_path), f"Database missing: {db_name}"
@@ -213,7 +213,7 @@ def test_databases_status_slot():
     status_raw = backend_bridge.getDatabasesStatus()
     status_list = json.loads(status_raw)
     assert isinstance(status_list, list)
-    assert len(status_list) == 17
+    assert len(status_list) == 18
     for db_info in status_list:
         assert "name" in db_info
         assert "size_kb" in db_info

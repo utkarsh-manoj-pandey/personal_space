@@ -9,6 +9,7 @@ Advanced productivity coordinator featuring:
 - Persistent tasks and schedule blocks in planner.db.
 """
 
+import json
 import datetime
 from typing import List, Dict, Any, Optional, Tuple
 from ..database_manager import db_manager
@@ -208,6 +209,14 @@ class PlannerService:
         comp_pom = int(data.get("completed_pomodoros", 0))
         prog = int(data.get("progress_percent", 0))
         tags = data.get("tags", "")
+        subtasks = data.get("subtasks", "[]")
+        if not isinstance(subtasks, str):
+            subtasks = json.dumps(subtasks)
+        project = data.get("project", "") or ""
+        due_time = data.get("due_time", "") or ""
+        recurrence = data.get("recurrence", "none") or "none"
+        sort_order = float(data.get("sort_order", 0) or 0)
+        notes = data.get("notes", "") or ""
 
         if task_id and int(task_id) > 0:
             db_manager.execute_non_query(
@@ -219,6 +228,12 @@ class PlannerService:
                    WHERE id = ?""",
                 (title, desc, status, eisenhower, priority, due, est_pom, comp_pom, prog, tags, int(task_id))
             )
+            db_manager.execute_non_query(
+                self.DB,
+                "UPDATE tasks SET subtasks = ?, project = ?, due_time = ?, recurrence = ?, sort_order = ?, notes = ?, "
+                "completed_at = CASE WHEN ? = 'Completed' THEN COALESCE(completed_at, CURRENT_TIMESTAMP) ELSE NULL END WHERE id = ?",
+                (subtasks, project, due_time, recurrence, sort_order, notes, status, int(task_id))
+            )
             saved_id = int(task_id)
         else:
             saved_id = db_manager.execute_non_query(
@@ -227,6 +242,12 @@ class PlannerService:
                    (title, description, status, eisenhower, priority, due_date, estimated_pomodoros, completed_pomodoros, progress_percent, tags)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (title, desc, status, eisenhower, priority, due, est_pom, comp_pom, prog, tags)
+            )
+            db_manager.execute_non_query(
+                self.DB,
+                "UPDATE tasks SET subtasks = ?, project = ?, due_time = ?, recurrence = ?, sort_order = ?, notes = ?, "
+                "completed_at = CASE WHEN ? = 'Completed' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id = ?",
+                (subtasks, project, due_time, recurrence, sort_order, notes, status, saved_id)
             )
 
         return self.get_task(saved_id) or {"id": saved_id, "title": title}

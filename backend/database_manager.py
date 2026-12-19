@@ -44,7 +44,8 @@ class DatabaseManager:
         "world_monitor.db",
         "planner.db",
         "contacts.db",
-        "games.db"
+        "games.db",
+        "workspace.db"
     ]
 
     def __init__(self, base_dir: Optional[str] = None):
@@ -147,6 +148,18 @@ class DatabaseManager:
     # =========================================================================
     # ADVANCED DATABASE DIAGNOSTICS & TELEMETRY
     # =========================================================================
+
+    def ensure_columns(self, db_name: str, table: str, columns: Dict[str, str]) -> List[str]:
+        """Idempotent additive migration: adds any missing columns (name -> SQL type/default)."""
+        existing = {r["name"] for r in self.execute_query(db_name, f"PRAGMA table_info({table})")}
+        added = []
+        for name, ddl in columns.items():
+            if name not in existing:
+                self.execute_non_query(db_name, f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+                added.append(name)
+        if added:
+            logger.info(f"Migrated {db_name}:{table} (+{', '.join(added)})")
+        return added
 
     def get_database_diagnostics(self, db_name: str) -> Dict[str, Any]:
         """
@@ -768,6 +781,24 @@ class DatabaseManager:
                     achieved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE INDEX IF NOT EXISTS idx_high_scores ON high_scores(game_title, score DESC);
+            """,
+            # 18. Workspace settings + generic document collections
+            "workspace.db": """
+                CREATE TABLE IF NOT EXISTS kv (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS items (
+                    id TEXT NOT NULL,
+                    collection TEXT NOT NULL,
+                    data TEXT NOT NULL,
+                    sort_key REAL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (id, collection)
+                );
+                CREATE INDEX IF NOT EXISTS idx_items_collection ON items(collection, sort_key);
             """
         }
 
@@ -777,7 +808,17 @@ class DatabaseManager:
             except Exception as e:
                 logger.error(f"Failed to initialize schema for {db_name}: {e}", exc_info=True)
 
-        logger.info("All 17 isolated subsystem databases initialized successfully with production indexes.")
+        logger.info("All isolated subsystem databases initialized successfully with production indexes.")
+        # Additive, idempotent column migrations for upgraded modules
+        try:
+            self.ensure_columns("planner.db", "tasks", {
+                "subtasks": "TEXT DEFAULT '[]'", "project": "TEXT DEFAULT ''", "due_time": "TEXT DEFAULT ''",
+                "recurrence": "TEXT DEFAULT 'none'", "sort_order": "REAL DEFAULT 0", "notes": "TEXT DEFAULT ''"})
+            self.ensure_columns("notepad.db", "notes", {"notebook": "TEXT DEFAULT 'Inbox'", "color": "TEXT DEFAULT ''"})
+            self.ensure_columns("calendar.db", "events", {"all_day": "INTEGER DEFAULT 0"})
+            self.ensure_columns("contacts.db", "contacts", {"tags": "TEXT DEFAULT ''", "social": "TEXT DEFAULT ''"})
+        except Exception as e:
+            logger.error(f"Column migration failed: {e}", exc_info=True)
 
 
 # Singleton instance accessible across backend services

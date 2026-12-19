@@ -1,411 +1,143 @@
-# AETHER // PERSONAL COMMAND WORKSTATION
+# Aether — Personal Workstation
 
-[![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python&logoColor=white)](https://python.org)
-[![GUI Engine](https://img.shields.io/badge/Framework-PySide6%20Qt6-00f0ff?style=flat-square&logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
-[![Isolated Databases](https://img.shields.io/badge/Databases-17%20Isolated%20WAL%20Enclaves-10b981?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org)
-[![Telemetry Posture](https://img.shields.io/badge/Telemetry-Zero%20%2F%20Non--Cloud-ef4444?style=flat-square)](#)
-[![Deterministic Logic](https://img.shields.io/badge/Logic-Deterministic%20Non--AI-8b5cf6?style=flat-square)](#)
-[![Automated Tests](https://img.shields.io/badge/Tests-73%2F73%20Passing-brightgreen?style=flat-square)](#)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python&logoColor=white)](https://python.org)
+[![PySide6](https://img.shields.io/badge/UI-PySide6%20%2B%20QtWebEngine-41cd52?style=flat-square&logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
+[![SQLite](https://img.shields.io/badge/Storage-18%20SQLite%20DBs%20(WAL)-0f80cc?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org)
+[![Tests](https://img.shields.io/badge/Tests-95%20passing-brightgreen?style=flat-square)](#testing)
+[![No API keys](https://img.shields.io/badge/API%20keys-none%20required-8b5cf6?style=flat-square)](#live-data-sources-all-key-less)
+[![No AI](https://img.shields.io/badge/AI-none-ef4444?style=flat-square)](#)
 
-A production-grade, offline-first personal command workstation engineered entirely with Python, PySide6, Chromium QtWebEngine, and 17 isolated SQLite databases in Write-Ahead Logging (WAL) mode. Designed with a strict non-AI, zero-telemetry operational posture.
+A desktop "everything app" for one person: a live world monitor, maps with turn-by-turn routing, weather, news with live TV, tasks, calendar, notes, contacts, documents, music, video, radio, images, calculators, clocks, a hardened private browser and a game suite — in one window.
 
-The user interface executes inside a sandboxed QtWebEngine environment loaded via the native file protocol (`QUrl.fromLocalFile(...)`), communicating bidirectionally with the Python engine through direct inter-process slots (`QWebChannel`). No local HTTP ports, network sockets, or remote tracking servers are utilized.
-
----
-
-## Visual Showcase: All Subsystems & Modules
-
-Aether's interface is structured across 4 core operational domains comprising 19 dedicated modules. Below is the complete visual walkthrough of every subsystem, captured directly from the live workstation environment.
-
-### Domain 1: Core Command & Geospatial Intelligence
-
-#### 00. Executive Command Workspace & Operational Cockpit
-Unified situational overview synthesizing real-time hardware telemetry (CPU, RAM utilization), pending priority agendas, calendar appointments, recent document access, global telemetry pulse (Keplerian ISS tracking & USGS seismic alert status), and pinned executive directives.
-
-![Executive Command Workspace Dashboard](docs/screenshots/00_home_dashboard.png)
+- **Local first.** Your data lives in 18 SQLite databases under `data/`. Every module works offline from cache; an *Offline mode* switch blocks all network traffic.
+- **Live where it matters, with zero API keys.** Real-time data comes from public, key-less sources (USGS, NASA, NOAA, Wikidata, World Bank, Open-Meteo, OpenStreetMap, radio-browser, YouTube…). No accounts, no tokens.
+- **Deterministic.** No AI or LLM anywhere — parsers, engines and heuristics only.
+- **No web server.** The UI is loaded from local files into QtWebEngine and talks to Python through `QWebChannel`.
 
 ---
 
-#### 01. Situational Reconnaissance & 3D Orbital Earth
-WebGL Three.js wireframe globe featuring a 1,200-particle dynamic starfield, live Keplerian orbital tracking of the International Space Station (ISS: 27,580 km/h with live coordinates), real-time USGS seismic earthquake telemetry feeds with Richter magnitude badges, global cyber threat telemetry vectors, and subsea fiber cable corridor throughput indicators.
+## Modules
 
-![Situational Reconnaissance & 3D Orbital Earth](docs/screenshots/01_world_monitor.png)
+| | Module | What it does |
+|---|---|---|
+| ![](docs/screenshots/00_home_dashboard.png) | **Home** | Customizable live dashboard: greeting with current weather, agenda (events + public holidays), tasks with natural-language quick add, top headlines, markets, world pulse, system health, pinned notes, "On this day", launcher. |
+| ![](docs/screenshots/01_world_monitor.png) | **World Monitor** | Situational-awareness map with toggleable layers: USGS earthquakes, GDACS disaster alerts, NASA EONET events (fires, storms, volcanoes), IODA internet outages (country choropleth), ISS position + ground track, submarine cables, maritime chokepoints, OpenSky air traffic, day/night terminator, news-volume "hotspots" watchlist (editable). Feeds for quakes, alerts, natural events, outages and CISA exploited-vulnerability (KEV) cyber alerts; NOAA space weather (Kp, solar wind, X-ray flares, R/S/G scales); multi-outlet news wire; live TV; markets ticker. Notifies on M6+ quakes. |
+| ![](docs/screenshots/01b_world_globe.png) | **3D Globe** | Three.js globe with country borders, sun-lit hemisphere at the real sub-solar point, live event points with hover details and the ISS orbit. |
+| ![](docs/screenshots/01c_country_intelligence.png) | **Country Intelligence** | 196 sovereign states with **current** heads of state/government, capital, currencies, languages, borders, inception (Wikidata, queried live); latest population/GDP/GDP per capita/growth/inflation/life expectancy (World Bank); a world choropleth for any metric; per-country dossier with Wikipedia summary, 16 World Bank time-series sparklines, live exchange rate, capital's local time and weather, headlines (English or local-language press), quakes/GDACS/outage status, upcoming public holidays and a jump to that country's live TV. |
+| ![](docs/screenshots/02_maps_navigation.png) | **Maps & Navigation** | Autocomplete search (Photon), multi-stop drag-to-reorder routing for drive/cycle/walk (Valhalla, OSRM fallback) with alternatives and avoid tolls/highways/ferries, turn-by-turn list, elevation profile with ascent/descent, simulated navigation with spoken guidance, reachability isochrones (10/20/30 min), nearby places (Overpass), measure distance/area, saved places & routes, GPX/KML export, right-click actions, overlays (rail, cycling, hiking, sea marks, rain radar). **Dark Canvas** basemap renders fully offline from bundled Natural Earth vectors and blends in darkened street detail when online. |
+| ![](docs/screenshots/03_weather.png) | **Weather** | Animated sky scene that reflects the actual conditions (sun position, clouds, rain, snow, lightning, fog, stars, moon phase), 15-minute nowcast sentence, interactive 48-hour charts (temperature, precipitation, wind, humidity, UV, pressure, clouds), 16-day range view with per-day drill-down, tiles for UV, wind compass/Beaufort, US AQI + pollutants, pollen, sun arc & golden hour, moon, pressure trend, storm potential (CAPE), "year ago" comparison, and an animated rain radar. Multiple saved locations. |
+| ![](docs/screenshots/04_news_briefing.png) | **News** | Daily briefing that clusters the same story across outlets ("7 reports · 5 outlets"), topic sections and trending terms; 40+ curated sources with custom feeds and OPML import/export; worldwide search with time filters; 20 editions/languages; in-app reader that resolves Google News links and extracts article text; reading list. |
+| ![](docs/screenshots/04b_news_live_tv.png) | **Live TV wall** | 57 verified live news channels across continents and languages (English, Hindi, Arabic, French, German, Spanish, Portuguese, Japanese, Korean, Chinese, Filipino), 1–9 tile layouts, one-click audio focus, fullscreen, filter by region/language, add your own channel or stream. Channels are resolved to their current live broadcast at runtime. |
+| ![](docs/screenshots/04c_news_city_cams.png) | **City live cams** | 29 places (Times Square, Shibuya, Abbey Road, Venice, Mecca, Rio, Sydney, the ISS…). Streams are discovered on YouTube each time, so the wall keeps working when broadcasters change URLs. |
+| ![](docs/screenshots/05_task_planner.png) | **Tasks & Planner** | Kanban with drag-and-drop, smart list (overdue/today/upcoming), Eisenhower matrix, day timeline with drag-to-block time, insights (throughput, priorities, projects, streaks). Quick add understands `Submit report fri 5pm !high #work +Q4 ~2 every week`. Subtasks, projects, tags, recurrence, focus sessions. |
+| ![](docs/screenshots/06_calendar.png) | **Calendar** | Month/week/day/year/agenda views, drag to create, move and resize, recurring events, categories, public holidays for any country, task due dates overlay, reminders (in-app + desktop), conflict check, `.ics` import/export. |
+| ![](docs/screenshots/07_notes.png) | **Notes** | Notebooks, tags, pin/archive, full-text search, Markdown editor with toolbar and shortcuts, edit/split/preview, clickable checklists, `[[wiki-links]]` with backlinks, outline, templates (daily journal, meeting, project…), autosave, focus mode, export to Markdown/HTML, turn a checklist into Planner tasks. |
+| ![](docs/screenshots/08_contacts.png) | **Contacts** | A–Z directory, groups, favourites, profile with email/call/map/website actions, interaction timeline, birthdays (with yearly calendar events), duplicate finder, vCard import/export. |
+| ![](docs/screenshots/09_document_viewer.png) | **Document Viewer** | Tabs; native PDF rendering with outline and text search; Word `.docx`; Markdown; syntax-highlighted code with line numbers, wrap and find; sortable/filterable CSV/TSV with column stats; collapsible JSON tree; sandboxed HTML; images, audio, video; per-file annotations; drag-and-drop. |
+| ![](docs/screenshots/10_music.png) | **Music & Audio** | Folder library with ID3/FLAC/Ogg tags and embedded cover art, songs/albums/artists/genres/playlists/favourites/recent/most-played, queue, shuffle/repeat, 10-band EQ with presets, visualizers, synced `.lrc` lyrics, sleep timer, speed. **Ambient mixer** generates soundscapes live (noise colours, rain, ocean, wind, fireplace, binaural beats, drone). |
+| ![](docs/screenshots/11_video_player.png) | **Video Player** | Library and playlist, resume, seek-bar thumbnails, frame stepping, A–B loop, 0.25–4× speed, audio boost to 300 %, subtitles (auto-detected sidecars, SRT→VTT, size and delay), picture adjustments, fit/rotate, PiP, screenshots, bookmarks exported as chapters. |
+| ![](docs/screenshots/12_internet_radio.png) | **Internet Radio** | 50,000+ stations (radio-browser): top, trending, countries, genres, languages, map, search; shows the **song currently playing** (ICY metadata read natively), favourites, history, custom streams, M3U/PLS import/export, recording to file, EQ, visualizer, sleep timer. |
+| ![](docs/screenshots/13_image_catalog.png) | **Image Catalog** | Folder library with cached thumbnails, favourites, tags, lightbox with zoom/pan/rotate/slideshow/filmstrip, EXIF and GPS (opens in Maps), histogram and colour palette, non-destructive editor (crop, rotate/flip, 10 adjustments, presets, resize, export JPEG/PNG/WebP). |
+| ![](docs/screenshots/14_calculator.png) | **Calculator** | Own safe expression engine (no `eval`): implicit multiplication, factorial, percent, variables, 40+ functions. Scientific, Programmer (8–64-bit, bit toggles, IEEE-754), Graphing (pan/zoom/trace/roots), 14 unit categories, live currency with up to 5-year history, date maths, finance (EMI amortization, SIP, CAGR, tip/discount/tax), statistics with regression. |
+| ![](docs/screenshots/15_clocks.png) | **Clocks & Timers** | World clocks with a day/night map, time-zone converter and meeting planner, alarms with repeat days and snooze, multiple persistent timers, stopwatch with lap analysis, Pomodoro focus linked to tasks with weekly stats. Alarms and timers ring from any module. |
+| ![](docs/screenshots/16_privacy_browser.png) | **Privacy Browser** | A real browser, not an iframe: native Chromium tabs in an **off-the-record** profile overlaid on the UI. Blocks 175 major tracker/ad/fingerprinting domains plus your own list (live shield log), HTTPS-Only upgrades, Global Privacy Control + DNT, third-party cookie blocking, fingerprint shield, WebRTC IP-leak protection, JS/images/WebGL/pop-up toggles, UA profiles, private search engines, reader view, find, zoom, PDF/screenshot, downloads, session-only history, one-click "burn". |
+| ![](docs/screenshots/17_game_suite.png) | **Game Suite** | 15 games: Chess (full rules incl. castling, en passant, promotion; perft-verified move generator; engine in a Web Worker; undo, hints, PGN), Checkers, Reversi, Four in a Row, Gomoku, Tic-Tac-Toe, Sudoku, Mines, Merge Tiles, Memory Match, Sliding Puzzle, Klondike Solitaire, Snake, Brick Breaker, Typing Speed. Four AI levels, stats and best scores. |
+| ![](docs/screenshots/18_settings.png) | **Settings** | Every preference in one place: themes (dark/midnight/light), accent, density, font size, zoom, motion; location and units; sidebar order/visibility and startup module; dashboard widgets; per-module options (World Monitor layers, map style, editions, EQ, Pomodoro, browser protections…); notifications; offline mode and cache; database diagnostics, backup, optimize and integrity check; workspace export/import. |
 
----
-
-#### 02. Maps & Turn-by-Turn Navigation Engine
-High-contrast CartoDB Dark Matter geospatial canvas integrated with Leaflet.js, keyless Nominatim geocoding engine, custom waypoints with WGS-84 ellipsoidal Vincenty geodesy calculations, and Open Source Routing Machine (OSRM) turn-by-turn driving, walking, and cycling navigation with maneuver guidance, travel durations, and distance metrics.
-
-![Maps and Turn-by-Turn Navigation](docs/screenshots/02_maps_navigation.png)
-
----
-
-#### 03. Scientific Meteorology Suite
-Keyless atmospheric physics and forecasting powered by Open-Meteo, featuring automatic IP-based geocoding, multi-city strategic presets (New York, London, Tokyo, Zurich, Singapore, Mumbai, etc.), real-time thermodynamic metrics (surface temperature, dew point, relative humidity, wind heading, barometric pressure), 24-hour hourly temperature trajectories, and 7-day outlook telemetry cards.
-
-![Scientific Weather Systems](docs/screenshots/03_weather_systems.png)
-
----
-
-#### 04. Geopolitical & Tech News Intelligence
-Curated multi-source RSS/Atom intelligence aggregator parsing geopolitical developments, cybersecurity incident disclosures, and engineering research. Features distraction-free in-app modal reader, bookmark persistence, category filtering (Geopolitics, Cybersecurity, Technology, Engineering), and direct external link dispatching.
-
-![News Intelligence and RSS Aggregator](docs/screenshots/04_news_intelligence.png)
-
----
-
-### Domain 2: Productivity & Operations Suite
-
-#### 05. Command Planner & 4-Stage Kanban Engine
-Tri-mode operational planner featuring an agile 4-Stage Kanban workflow (Backlog, In Progress, Review & Audit, Completed) with draggable card states, priority tier tagging (Critical, High, Medium, Low), Pomodoro sprint trackers, a 24-hour daily timeline scheduler, and an Eisenhower Priority Matrix (Urgent vs Important).
-
-![Command Planner and 4-Stage Kanban Engine](docs/screenshots/05_task_planner.png)
+Global: **Ctrl + K** command palette (modules, actions, inline calculator, and search across notes, tasks, contacts and events), notification centre, topbar mini-player for music/radio, collapsible sidebar (**Ctrl + B**), **Alt + 1…9** module switching.
 
 ---
 
-#### 06. Personal Calendar & Schedule Ledger
-Temporal scheduling suite featuring a monthly visual calendar matrix, categorized event ledger, priority indicators, automated national holidays and festivals integration, and full bidirectional RFC 5545 iCalendar (`.ics`) export and import capabilities.
+## Architecture
 
-![Personal Calendar and Schedule Ledger](docs/screenshots/06_personal_calendar.png)
-
----
-
-#### 07. Markdown Studio & Real-Time Split Preview
-Offline technical note repository with side-by-side synchronized split markdown preview, tag taxonomies, document pinning, full-text inverted search indexing, and real-time document telemetry computing live word count, character count, and estimated reading time.
-
-![Markdown Studio and Split Preview](docs/screenshots/07_notepad_markdown.png)
-
----
-
-#### 08. Tactical Contact Directory & Secure Vault
-Encrypted personal address book and rolodex featuring relationship categorization (VIP, Professional, Personal), contact communications ledger (interaction logs, meeting records, call notes), full-text search, and automated RFC 2426 vCard 3.0 export for cross-platform synchronization.
-
-![Tactical Contact Directory and Vault](docs/screenshots/08_contact_directory.png)
-
----
-
-#### 09. Universal Document & Source Code Viewer
-Multi-format offline document inspection studio with local PDF text extraction via `pypdf`, source code viewer with line enumeration, Markdown renderer, paginated browsing, and persistent SQLite-backed marginalia annotations.
-
-![Universal Document and Code Viewer](docs/screenshots/09_document_viewer.png)
-
----
-
-### Domain 3: Media & Studio Engine
-
-#### 10. Music Player & Procedural Soundscapes
-Sovereign audio workstation featuring a dual-harmonic binaural ambient soundscape synthesizer (Alpha 10Hz focus, Theta 6Hz meditation, Gamma 40Hz hyperfocus) engineered with Python's standard `wave` and `math` libraries, paired with a dual-mode Web Audio API visualizer (multi-band spectrum analyzer with peak hold decay and CRT phosphor oscilloscope).
-
-![Procedural Audio Synthesizer and Spectrum Visualizer](docs/screenshots/10_music_soundscapes.png)
-
----
-
-#### 11. Tactical Cinema Video Player
-Hardware-accelerated local cinema player supporting MP4, WebM, and MKV containers with frame-accurate timestamp bookmarking, WebVTT interactive chapter track generation, variable playback rate scaling (0.25x to 2.0x), and persistent playback resumption telemetry.
-
-![Tactical Cinema Video Player](docs/screenshots/11_video_player.png)
-
----
-
-#### 12. Global Internet Radio Streaming Matrix
-Curated international live streaming directory spanning worldwide news, synthwave, classical, jazz, ambient, and lo-fi broadcasts (SomaFM, Nightwave Plaza, BBC World Service, Radio Swiss Jazz, FIP Paris) with bitrates, codec specs, country filters, and custom station URL registration.
-
-![Cyber-Deck Internet Radio Streaming Matrix](docs/screenshots/12_internet_radio.png)
-
----
-
-#### 13. Image Catalog & Processing Lab
-High-resolution image repository and manipulation laboratory providing EXIF metadata extraction via `Pillow`, non-destructive CSS hardware filter adjustments (brightness, contrast, saturation, sharpness), 90-degree lossless rotations, horizontal/vertical flipping, and persistent catalog registration.
-
-![Image Catalog and Studio Lab](docs/screenshots/13_image_catalog.png)
-
----
-
-#### 14. Safe AST Mathematical & Programmer Engine
-Secure calculation engine utilizing Python Abstract Syntax Tree (`ast.NodeVisitor`) parsing to evaluate complex mathematical expressions without unsafe `eval()` execution. Features synchronized 32-bit registers for Hexadecimal, Decimal, Octal, and Binary conversions alongside a complete audit ledger tape.
-
-![Safe AST and Programmer Base Engine](docs/screenshots/14_tactical_calculator.png)
-
----
-
-#### 15. Global Strategic World Clocks & Precision Timers
-Synchronized global chronometer matrix monitoring key strategic financial and operational timezones (UTC, New York, London, Zurich, Dubai, Singapore, Tokyo, Sydney, San Francisco), paired with a millisecond-precision lap stopwatch and Pomodoro sprint focus timer.
-
-![Global Strategic World Clocks and Timers](docs/screenshots/15_world_clocks.png)
-
----
-
-### Domain 4: System & Security Framework
-
-#### 16. Tor-Style Privacy Web Browser
-Hardened sovereign web intelligence navigator featuring anti-tracking headers, WebRTC IP leak prevention, User-Agent signature rotation, zero-tracking search engine dispatch (DuckDuckGo, Brave, Startpage, SearXNG, Qwant), and encrypted bookmark storage.
-
-![Tor-Style Privacy Web Browser](docs/screenshots/16_privacy_browser.png)
-
----
-
-#### 17. Pure Python Minimax Chess Engine & Game Suite
-Zero-dependency algorithmic chess engine written entirely in pure Python, featuring configurable depth Minimax search with Alpha-Beta pruning, dynamic legal move indicator reticles, live capture ledgers, and turn telemetry—alongside Connect 4 gravity solver, Minesweeper, and 2048 puzzle games.
-
-![Pure Python Minimax Chess and Game Suite](docs/screenshots/17_chess_game_engine.png)
-
----
-
-#### 18. Workspace Settings & Database Vault Management
-Central command administration console monitoring health, page allocations, row counts, and WAL integrity across all 17 isolated SQLite databases, featuring one-click atomic hot snapshot backups, database VACUUM optimization, integrity verification, UI scaling, and privacy shield toggles.
-
-![Workspace Settings and Database Vault Management](docs/screenshots/18_workspace_settings.png)
-
----
-
-## 1. System Philosophy
-
-Modern desktop workstations increasingly rely on mandatory cloud accounts, third-party copilot telemetry, remote subscription licensing, and opaque background analytics. Aether is engineered on the counter-principle of absolute digital sovereignty:
-
-- **Host-Local Sovereignty**: All state, notes, schedules, and configurations remain strictly on host storage. There are no remote telemetry pings, background trackers, or cloud sync requirements.
-- **Deterministic Non-AI Algorithms**: Every scheduler, search engine, math parser, and game engine executes deterministic algorithms (e.g. Minimax with Alpha-Beta pruning, AST grammar evaluation) rather than stochastic LLM calls.
-- **Subsystem Database Isolation**: Rather than a monolithic database where corruption risks the entire suite, each of the 17 core subsystems maintains its own isolated SQLite database in Write-Ahead Logging (WAL) mode.
-- **Portless Sandboxed Execution**: The frontend application is rendered directly via Chromium in PySide6's QtWebEngineView, communicating with Python through local IPC slots (`QWebChannel`) rather than exposed network sockets.
-
----
-
-## 2. Persistence Architecture: 17 Isolated Subsystems
-
-All databases reside in the `./data` directory. Each database enforces foreign keys (`PRAGMA foreign_keys = ON;`), enables Write-Ahead Logging (`PRAGMA journal_mode = WAL;`), and uses normal synchronous writes (`PRAGMA synchronous = NORMAL;`) for resilient concurrent throughput.
-
-| # | Subsystem | Database Target | Core Capabilities |
-|---|---|---|---|
-| 1 | Personal Calendar | `data/calendar.db` | Event scheduling, recurring cadences, category color tagging, and RFC 5545 iCalendar (`.ics`) export/import. |
-| 2 | Privacy Web Browser | `data/browser.db` | Anti-fingerprinting profiles, User-Agent rotation, zero-tracking search routing (DuckDuckGo, Brave, Startpage, SearXNG, Qwant), and bookmark storage. |
-| 3 | Notepad & Markdown Studio | `data/notepad.db` | Real-time word count, character count, estimated reading time, tag taxonomies, pinned documents, and live split preview. |
-| 4 | Music & Soundscapes | `data/music.db` | Dual-harmonic binaural ambient audio synthesizer (built with Python `wave` and `math`), WebAudio frequency visualizer, and local media library. |
-| 5 | Video Cinema Player | `data/video.db` | Frame-accurate timestamp bookmarking, playback rate scaling (0.25x to 2.0x), and local MP4/WebM/MKV playback engine. |
-| 6 | Document Viewer | `data/documents.db` | Universal reader for PDF (text extraction via `pypdf`), Markdown, Plain Text, JSON, CSV, and Source Code with line enumeration. |
-| 7 | Internet Radio Streams | `data/radio.db` | Curated global streaming matrix (SomaFM, Nightwave Plaza, BBC World Service, KUSC Classical, Swiss Jazz), stream health checker, custom station adder. |
-| 8 | Weather Systems | `data/weather.db` | Scientific Open-Meteo models, 24-hour hourly trajectory, 7-day forecast cards, and offline SQLite telemetry caching. |
-| 9 | News Aggregator | `data/news.db` | Multi-source RSS/Atom parser (Geopolitics, Technology, Cybersecurity, Space Exploration), distraction-free reader mode, unread/bookmark tracking. |
-| 10 | Tactical Calculator | `data/calculator.db` | Safe Abstract Syntax Tree (AST) expression parser, scientific trigonometry, and synchronized Programmer base registers (Hex, Dec, Oct, Bin). |
-| 11 | Image Catalog & Lab | `data/images.db` | Metadata extraction (dimensions, format, color space via `Pillow`), non-destructive real-time CSS filters, and 90-degree lossless rotation. |
-| 12 | World Clocks & Timers | `data/clocks.db` | Synchronized global strategic timezones (UTC, New York, London, Zurich, Dubai, Tokyo, Sydney, Singapore), split lap stopwatch, Pomodoro sprints. |
-| 13 | Maps & Navigation | `data/maps.db` | OpenStreetMap vector tiles, CartoDB Dark Matter styling, Nominatim keyless geocoding, OSRM turn-by-turn routing with distance and travel time. |
-| 14 | World Monitor Dashboard | `data/world_monitor.db` | Three.js 3D Earth wireframe globe, live USGS earthquake feeds, International Space Station (ISS) orbital track, cyber threat vectors, and subsea fiber corridors. |
-| 15 | Task & Schedule Planner | `data/planner.db` | 4-Stage Kanban workflow (Backlog, In Progress, Review, Completed), Eisenhower Matrix quadrants, and 24-hour daily hourly timeblock maker. |
-| 16 | Contact Vault | `data/contacts.db` | Comprehensive address book, relationship categorizations, communication interaction logs (calls, meetings, notes), and RFC 2426 vCard 3.0 export. |
-| 17 | Python Game Suite | `data/games.db` | Algorithmic game engines built purely with Python: Chess with Minimax search and Alpha-Beta pruning, Connect 4 gravity solver, Space Arcade, and Minesweeper. |
-
----
-
-## 3. Technology Stack
-
-- **Application Backend**: Python 3.10+
-  - `PySide6`: Desktop application framework, window chrome, and system integration.
-  - `PySide6.QtWebEngineWidgets`: Chromium-based local runtime container.
-  - `PySide6.QtWebChannel`: High-speed IPC bridge binding Python methods to JavaScript.
-  - `sqlite3`: Isolated database engines running in WAL mode.
-  - `psutil`: Real-time CPU, RAM, and hardware telemetry monitoring.
-  - `pypdf`: Local PDF text and structural parsing.
-  - `Pillow`: Image decoding and EXIF metadata extraction.
-  - `wave` & `struct`: Algorithmic procedural audio synthesis.
-- **Frontend Architecture**:
-  - `HTML5` & `Vanilla JavaScript (ES6+)`: Application logic, state management, and tab routing.
-  - `Tailwind CSS`: Cyber-tactical obsidian UI framework.
-  - `Three.js`: 3D WebGL Keplerian orbital mechanics and wireframe Earth globe.
-  - `Leaflet.js`: Interactive mapping and OpenStreetMap rendering.
-  - `Web Audio API`: Real-time audio spectrum analysis and canvas oscilloscope visualization.
-
----
-
-## 4. Directory Structure
-
-```text
-personal_space/
-├── app.py                      # Main PySide6 Qt application launcher
-├── requirements.txt            # Python dependencies
-├── README.md                   # System documentation and visual showcase
-├── .gitignore                  # Git exclusions for cache and runtime files
-├── docs/                       # Project documentation and visual assets
-│   └── screenshots/            # High-resolution application captures (00 to 18)
-├── scripts/                    # Automation and pipeline scripts
-│   ├── capture_screenshots.py  # Automated UI screenshot capture pipeline
-│   ├── database_tool.py        # SQLite enclave administration & maintenance tool
-│   └── benchmark_suite.py      # Computational stress test & benchmark suite
-├── data/                       # 17 Isolated Subsystem SQLite Databases & Media
-│   ├── calendar.db
-│   ├── browser.db
-│   ├── notepad.db
-│   ├── music.db
-│   ├── video.db
-│   ├── documents.db
-│   ├── radio.db
-│   ├── weather.db
-│   ├── news.db
-│   ├── calculator.db
-│   ├── images.db
-│   ├── clocks.db
-│   ├── maps.db
-│   ├── world_monitor.db
-│   ├── planner.db
-│   ├── contacts.db
-│   ├── games.db
-│   ├── audio/                  # Synthesized ambient master soundscapes
-│   ├── documents/              # Stored local documentation
-│   └── images/                 # Stored tactical wallpaper graphics
-├── backend/
-│   ├── database_manager.py     # SQLite manager for the 17 isolated databases
-│   ├── bridge.py               # QWebChannel RPC bridge exposing Python slots
-│   ├── core/                   # Pure Python sovereign algorithmic foundations
-│   └── modules/                # Subsystem business logic engines (17 modules)
-├── frontend/
-│   └── index.html              # Unified cyber-tactical interface
-└── tests/                      # Deterministic automated test suite (73 passing tests)
-    ├── test_advanced_mathematics.py
-    ├── test_bridge_api.py
-    ├── test_core_engines.py
-    ├── test_cryptography_and_vault.py
-    ├── test_export_and_validation.py
-    ├── test_search_nlp_compression.py
-    ├── test_subsystems.py
-    └── test_subsystems_enhanced.py
+```
+app.py                         Qt window, persistent web profile, request interceptor, tray, permissions
+backend/
+  bridge.py                    QWebChannel slots (≈190) — the only gateway between UI and Python
+  privacy_browser.py           Native off-the-record browser: tabs, interceptor, cookie filter, scripts
+  database_manager.py          18 isolated SQLite DBs (WAL) + additive column migrations
+  modules/                     One service per domain (planner, calendar, notes, contacts, …)
+    workspace_service.py       Settings (kv) + schemaless collections in workspace.db
+    files_service.py           Folder scans, audio tags & covers, sidecars, DOCX/PDF loading, thumbnails
+  core/                        Pure-Python algorithms (graphs, stats, search, NLP, compression, crypto…)
+frontend/
+  index.html                   Shell
+  css/app.css                  Design system (themes, components)
+  js/core/                     Runtime: bridge/net/cache/store, UI kit & charts, markdown, media engine, maps, feeds
+  js/modules/                  One file per module (home, world, maps, weather, news, …, games, settings)
+  data/                        Bundled Natural Earth country polygons + populated places (offline maps)
+  vendor/                      Leaflet, Three.js, QWebChannel, Inter & JetBrains Mono fonts
+  newtab.html                  Private browser's start page
 ```
 
----
+Notes on a few design decisions:
 
-## 5. Quickstart & Installation
+- **Network requests run in the UI**, asynchronously, so Python slots never block the Qt thread. Responses are cached in IndexedDB (stale-while-error), which is what makes modules useful offline.
+- **APIs that reject browser requests** (e.g. the World Bank sits behind a Cloudflare rule that rejects any `Origin` header) go through `nativeFetch`, a threaded Python HTTP client that answers through a Qt signal. The UI falls back to it automatically when a browser fetch fails.
+- **The UI is served from `file://`**, so Chromium sends no `Referer`. YouTube embeds then fail with *Error 153* and some tile/geocoding servers refuse requests; `AppRequestInterceptor` in `app.py` adds a stable app referer to requests the UI itself initiates.
+- **The privacy browser is native** because real websites refuse to be framed. Each tab is a `QWebEngineView` in an off-the-record `QWebEngineProfile`, positioned exactly over the HTML viewport and hidden whenever a dialog opens.
 
-### Prerequisites
-- Linux, macOS, or Windows
-- Python 3.10 or higher
-- Git
+### Live data sources (all key-less)
 
-### Installation Steps
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/utkarsh-manoj-pandey/personal_space.git
-   cd personal_space
-   ```
-
-2. Create and activate a virtual environment:
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-
-3. Install production dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Launch the application:
-   ```bash
-   python3 app.py
-   ```
+| Source | Used for |
+|---|---|
+| USGS · GDACS · NASA EONET | Earthquakes · disaster alerts · natural events |
+| NOAA SWPC · IODA (Georgia Tech) · CISA KEV | Space weather · internet outages · exploited vulnerabilities |
+| Wikidata · Wikipedia · World Bank | Country facts and leaders · summaries & "On this day" · economic indicators |
+| Open-Meteo · RainViewer | Forecast, air quality, pollen, elevation, geocoding, history · radar |
+| OpenStreetMap · CARTO · Esri · OpenTopoMap · OpenRailwayMap · Waymarked Trails · OpenSeaMap | Map tiles and overlays |
+| Photon · Nominatim · Valhalla & OSRM (FOSSGIS) · Overpass | Geocoding · routing & isochrones · nearby places |
+| Google News RSS + publisher feeds · YouTube | News · live TV and city cams |
+| radio-browser.info | Radio directory |
+| Yahoo Finance · CoinGecko · open.er-api · Frankfurter (ECB) | Markets · crypto · exchange rates & history |
+| Nager.Date · TeleGeography · OpenSky · wheretheiss.at | Public holidays · submarine cables · air traffic · ISS |
 
 ---
 
-## 6. Automated Verification & Testing Suite
+## Getting started
 
-An exhaustive, deterministic test suite validates database integrity, RPC slot serialization, cryptographic ciphers, numerical engines, and service logic across all subsystems:
+Requirements: Python 3.10+, a desktop session (X11/Wayland/macOS/Windows).
 
 ```bash
-# Run full automated test suite (73 passing tests across 7 suites)
-python3 -m pytest tests/ -v
+git clone https://github.com/utkarsh-manoj-pandey/personal_space.git
+cd personal_space
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+python3 app.py
 ```
 
-Expected output:
-```text
-tests/test_advanced_mathematics.py ......                                [  8%]
-tests/test_bridge_api.py .....                                           [ 15%]
-tests/test_core_engines.py ..........                                    [ 28%]
-tests/test_cryptography_and_vault.py .....                               [ 35%]
-tests/test_export_and_validation.py ......                               [ 43%]
-tests/test_search_nlp_compression.py ........                            [ 54%]
-tests/test_subsystems.py .....................                           [ 83%]
-tests/test_subsystems_enhanced.py ............                           [100%]
+Useful keys: **F11** fullscreen · **Ctrl + = / − / 0** zoom · **Ctrl + Shift + R** reload the UI · **?** shortcut list.
 
-============================= 73 passed in 32.04s ==============================
-```
+Runtime state that is not committed: `data/web_profile/` (web caches) and `data/thumbnails/`.
 
----
+## Testing
 
-## 7. Administrative CLI & Computational Benchmarks
-
-Aether includes command-line tools for database maintenance, storage audits, and computational stress testing:
-
-### Database Administration Suite (`scripts/database_tool.py`)
 ```bash
-# Audit storage, WAL files, and row counts across all 17 isolated databases
-python3 scripts/database_tool.py audit
-
-# Execute PRAGMA integrity_check across all enclaves
-python3 scripts/database_tool.py integrity
-
-# Run SQLite VACUUM defragmentation and query planner ANALYZE routines
-python3 scripts/database_tool.py optimize
-
-# Create atomic hot snapshot backups via SQLite Online Backup API
-python3 scripts/database_tool.py backup --target ./data/backups
-
-# Query or export enclave tables to JSON or CSV
-python3 scripts/database_tool.py query --db notepad.db --sql "SELECT * FROM notes"
-python3 scripts/database_tool.py export --db calendar.db --table calendar_events --format json
+python3 -m pytest -q          # 95 tests: services, engines, bridge slots, migrations, file parsers, browser filtering
 ```
 
-### Computational Stress Test & Benchmark Suite (`scripts/benchmark_suite.py`)
+`scripts/capture_screenshots.py` launches the real app and regenerates every image in `docs/screenshots/` (needs a display and network).
+
+### Command-line tools
+
 ```bash
-# Run full computational benchmark (WAL throughput, Dijkstra, BM25, TextRank, Compression, CTR Cipher)
-python3 scripts/benchmark_suite.py
-
-# Run quick evaluation
-python3 scripts/benchmark_suite.py --quick
+python3 scripts/database_tool.py audit|integrity|optimize|backup [--target DIR]
+python3 scripts/database_tool.py query --db notepad.db --sql "SELECT title FROM notes"
+python3 scripts/benchmark_suite.py [--quick]
 ```
 
 ---
 
-## 8. Pure Python Core Engineering Framework (`backend/core/`)
+## Privacy
 
-Aether features a sovereign, zero-dependency algorithmic foundation implemented entirely in pure Python:
-- **`algorithms.py`**: Graph theory (Dijkstra, A*, Topological sort, Cycle detection), 2D KD-Tree spatial index, Bloom Filter, LRU Cache with TTL expiry, and String Distance metrics (Levenshtein, Damerau-Levenshtein, Jaro-Winkler, KMP search, Longest Common Subsequence).
-- **`statistics_engine.py`**: Descriptive statistics (quantiles, skewness, kurtosis), Inferential correlation (Pearson, Spearman), Ordinary Least Squares (OLS) regression, Simpson's numerical integration, Newton-Raphson root solver, Runge-Kutta 4th Order ODE solver, and Matrix Gaussian elimination linear system solver ($Ax = b$).
-- **`search_indexer.py`**: Inverted index full-text search engine featuring Okapi BM25 probabilistic relevance ranking, TF-IDF vector space model with cosine similarity, and recursive-descent Boolean query parsing (`AND`, `OR`, `NOT`).
-- **`nlp_engine.py`**: Extractive text summarization using TextRank graph centrality (PageRank on sentence similarity), RAKE keyword extraction via co-occurrence word graphs, high-precision regex Named Entity Recognizer, and N-gram language identification profiler.
-- **`compression.py`**: Lossless compression engines including Run-Length Encoding (RLE), Canonical Huffman variable-length prefix coding, Lempel-Ziv-Welch (LZW) dictionary compression, and Shannon entropy calculations.
-- **`crypto_utils.py`**: SHA-256, SHA-512, BLAKE2b digests, constant-time verification, PBKDF2 key derivation, and authenticated HMAC-SHA256 Counter-Mode (`LocalVaultCipher`) keystream encryption.
-- **`export_engine.py`**: Multi-format data pipelines supporting RFC 5545 iCalendar (`.ics`), RFC 2426 vCard 3.0, GPS Exchange Format (`.gpx`), Google Earth (`.kml`), OPML 2.0 XML feeds, and Markdown table/TOC generators.
-- **`audio_dsp.py`**: Acoustic metrics (RMS, peak amplitude, crest factor, dBFS), Discrete Fourier Transform (DFT), Biquad IIR audio filters, and multi-waveform sound synthesis.
-- **`gis_engine.py`**: Slippy map Web Mercator tile math, UTM projection coordinate conversion, and spatial point clustering.
+- No telemetry, analytics or accounts. Settings and data stay in `data/`.
+- Outbound requests go only to the public sources listed above, only when a module needs them, and never carry personal data. **Offline mode** stops them entirely.
+- The private browser keeps nothing on disk; history is in memory for the session and "burn" destroys the profile.
+- SQL is parameterized throughout; the calculator uses its own parser rather than `eval`.
 
----
+## Known limitations
 
-## 9. Continuous Git Update Workflow
-
-To update your workstation, commit your work, and synchronize changes with GitHub:
-
-1. Check current repository status:
-   ```bash
-   git status
-   ```
-
-2. Stage all modifications (code, docs, and assets):
-   ```bash
-   git add .
-   ```
-
-3. Commit changes with a descriptive message:
-   ```bash
-   git commit -m "feat(subsystem): describe your updates here"
-   ```
-
-4. Push updates to the main branch:
-   ```bash
-   git push origin main
-   ```
-
----
-
-## 10. Security & Privacy Guarantees
-
-- **Zero Cloud Leakage**: No telemetry, analytics, or behavioral cookies are embedded.
-- **Local AST Evaluation**: The calculator avoids unsafe `eval()` calls by using Python's `ast.NodeVisitor` with an explicit whitelist of mathematical operations.
-- **Parametrized SQL Queries**: Every database transaction is executed via prepared statements, neutralizing SQL injection vectors.
-- **Independent Failure Domains**: If any single database encounters an issue, the remaining 16 subsystems operate unaffected.
+- **Video codecs:** the open-source QtWebEngine build has no H.264/H.265/AAC. WebM (VP8/VP9/AV1), Ogg and most audio formats play; for other files the player offers "Open with system player".
+- **Live channels** depend on what broadcasters are streaming; off-air channels are shown as such and can play their latest video.
+- **Public services can be slow or flaky** (the World Bank API in particular). Requests retry, fall back (e.g. Wikidata values) and serve cached data, but a first-ever load can show gaps.
+- **Location** is approximate (IP-based) unless you set it in *Settings → General & location*.

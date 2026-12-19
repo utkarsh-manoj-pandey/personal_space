@@ -307,6 +307,20 @@ The Connect4 engine similarly models 7-column gravity physics with a 42-cell bit
         saved = self.get_note(saved_id)
         return saved or {"id": saved_id, "title": clean_title, "word_count": wc}
 
+    def save_note_full(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Create/update a note including notebook, colour, archive state."""
+        saved = self.save_note(int(data.get("id") or 0), data.get("title", ""), data.get("content", ""),
+                               data.get("tags", ""), int(bool(data.get("is_pinned", 0))))
+        nid = saved["id"]
+        db_manager.execute_non_query(
+            self.DB, "UPDATE notes SET notebook = ?, color = ?, is_archived = ? WHERE id = ?",
+            (data.get("notebook") or "Inbox", data.get("color") or "", int(bool(data.get("is_archived", 0))), nid))
+        return self.get_note(nid) or saved
+
+    def list_all_notes(self) -> List[Dict[str, Any]]:
+        """Every note (incl. archived) for client-side filtering; content included for full-text search."""
+        return db_manager.execute_query(self.DB, "SELECT * FROM notes ORDER BY is_pinned DESC, updated_at DESC")
+
     def delete_note(self, note_id: int) -> bool:
         """Permanently deletes a note."""
         return db_manager.execute_non_query(self.DB, "DELETE FROM notes WHERE id = ?", (note_id,)) > 0

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>New Private Tab</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: radial-gradient(1200px 600px at 50% -10%, #1e1b4b 0%, #0b0c10 55%) fixed; color: #e4e4e7; }
+  .wrap { width: min(640px, 92vw); text-align: center; margin-top: -8vh; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: #a5b4fc;
+           background: rgba(99,102,241,.12); border: 1px solid rgba(99,102,241,.3); }
+  h1 { font-size: 30px; font-weight: 650; letter-spacing: -.02em; margin: 18px 0 6px; }
+  p.sub { color: #a1a1aa; margin: 0 0 26px; font-size: 14px; }
+  form { display: flex; align-items: center; gap: 10px; background: rgba(24,24,27,.85); border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 8px 8px 8px 18px;
+         box-shadow: 0 20px 60px -20px rgba(0,0,0,.8); }
+  form:focus-within { border-color: rgba(129,140,248,.7); box-shadow: 0 0 0 4px rgba(99,102,241,.18), 0 20px 60px -20px rgba(0,0,0,.8); }
+  input { flex: 1; background: transparent; border: 0; outline: 0; color: #fafafa; font-size: 16px; padding: 10px 0; }
+  button { background: #6366f1; color: white; border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 26px; }
+  .grid a { display: block; padding: 14px 10px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); color: #d4d4d8;
+            text-decoration: none; font-size: 13px; }
+  .grid a:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); }
+  .grid b { display: block; font-size: 18px; margin-bottom: 6px; color: #818cf8; }
+  .stats { display: flex; justify-content: center; gap: 26px; margin-top: 30px; color: #71717a; font-size: 12px; }
+  .stats strong { display: block; color: #e4e4e7; font-size: 20px; font-weight: 650; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">&#9673; Private session &middot; nothing is written to disk</span>
+  <h1>Search privately</h1>
+  <p class="sub" id="engine">Trackers blocked &middot; HTTPS-Only &middot; Global Privacy Control</p>
+  <form id="f" autocomplete="off">
+    <input id="q" placeholder="Search or enter address" autofocus>
+    <button type="submit">Go</button>
+  </form>
+  <div class="grid">
+    <a href="https://en.wikipedia.org"><b>W</b>Wikipedia</a>
+    <a href="https://www.openstreetmap.org"><b>&#9673;</b>OpenStreetMap</a>
+    <a href="https://news.ycombinator.com"><b>Y</b>Hacker News</a>
+    <a href="https://www.eff.org"><b>&#9737;</b>EFF</a>
+    <a href="https://archive.org"><b>&#9636;</b>Internet Archive</a>
+    <a href="https://github.com"><b>&lt;/&gt;</b>GitHub</a>
+    <a href="https://www.reddit.com"><b>r/</b>Reddit</a>
+    <a href="https://coveryourtracks.eff.org"><b>&#10003;</b>Test my privacy</a>
+  </div>
+  <div class="stats">
+    <div><strong id="blocked">0</strong>trackers blocked this session</div>
+    <div><strong>0</strong>bytes written to disk</div>
+  </div>
+</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const tmpl = params.get('e') || 'https://duckduckgo.com/?q={q}';
+  const name = params.get('n') || 'DuckDuckGo';
+  document.getElementById('engine').textContent = 'Searching with ' + name + ' · Trackers blocked · HTTPS-Only · GPC';
+  document.getElementById('blocked').textContent = params.get('b') || '0';
+  document.getElementById('f').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = document.getElementById('q').value.trim();
+    if (!q) return;
+    const looksUrl = !/\s/.test(q) && /\.[a-z]{2,}(\/|$|:)/i.test(q);
+    location.href = /^https?:\/\//i.test(q) ? q : looksUrl ? 'https://' + q : tmpl.replace('{q}', encodeURIComponent(q));
+  });
+</script>
+</body>
+</html>

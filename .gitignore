@@ -29,3 +29,7 @@ ENV/
 data/backups/
 *.db-wal
 *.db-shm
+
+# Runtime web profile (browser caches) and generated thumbnails
+data/web_profile/
+data/thumbnails/

@@ -132,6 +132,7 @@ class CalendarService:
             (title, description, start_time, end_time, location, category, color, recurrence, priority, remind_before)
         )
 
+        db_manager.execute_non_query(self.DB, "UPDATE events SET all_day = ? WHERE id = ?", (int(bool(data.get("all_day", 0))), new_id))
         return self.get_event(new_id) or {"id": new_id, "title": title}
 
     def update_event(self, event_id: int, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -160,6 +161,8 @@ class CalendarService:
                WHERE id = ?""",
             (title, description, start_time, end_time, location, category, color, recurrence, priority, remind_before, event_id)
         )
+        if "all_day" in data:
+            db_manager.execute_non_query(self.DB, "UPDATE events SET all_day = ? WHERE id = ?", (int(bool(data["all_day"])), event_id))
 
         return self.get_event(event_id)
 

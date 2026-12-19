@@ -32,7 +32,7 @@ from backend.modules.system_service import system_service
 def test_database_manager_diagnostics_and_backup():
     """Verify deep B-tree diagnostics and hot atomic backups."""
     diagnostics = db_manager.get_all_databases_diagnostics()
-    assert len(diagnostics) == 17
+    assert len(diagnostics) == 18
     for d in diagnostics:
         assert d["status"] == "Online"
         assert d["page_count"] > 0
@@ -45,19 +45,19 @@ def test_database_manager_diagnostics_and_backup():
 
     # Storage audit
     audit = db_manager.get_storage_audit()
-    assert audit["total_databases"] == 17
+    assert audit["total_databases"] == 18
     assert audit["combined_storage_mb"] > 0
 
     # Hot atomic backup
     backup_res = db_manager.backup_all_databases()
     assert backup_res["success"] is True
-    assert backup_res["databases_backed_up"] == 17
+    assert backup_res["databases_backed_up"] == 18
     assert os.path.exists(backup_res["backup_directory"])
 
     # Defragmentation & optimize
     opt_res = db_manager.optimize_all_databases()
     assert opt_res["success"] is True
-    assert opt_res["databases_optimized"] == 17
+    assert opt_res["databases_optimized"] == 18
 
 
 def test_calculator_enhanced_features():
@@ -254,7 +254,7 @@ def test_new_backend_bridge_slots():
     # Diagnostics slot
     diag_raw = backend_bridge.getDatabasesDiagnostics()
     diag = json.loads(diag_raw)
-    assert len(diag) == 17
+    assert len(diag) == 18
 
     # Unit conversion slot
     u_raw = backend_bridge.convertUnits(10.0, "km", "mi", "length")

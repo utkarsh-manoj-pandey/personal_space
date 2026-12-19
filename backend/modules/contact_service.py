@@ -98,8 +98,20 @@ class ContactService:
         contact["logs"] = logs
         return contact
 
+    @staticmethod
+    def _clean(data: Dict[str, Any]) -> Dict[str, Any]:
+        """Coerce None values to empty strings so .strip() never fails."""
+        return {k: ("" if v is None else v) for k, v in (data or {}).items()}
+
+    def _save_extras(self, contact_id: int, data: Dict[str, Any]) -> None:
+        if "tags" in data or "social" in data:
+            db_manager.execute_non_query(
+                self.DB, "UPDATE contacts SET tags = COALESCE(?, tags), social = COALESCE(?, social) WHERE id = ?",
+                (data.get("tags"), data.get("social"), contact_id))
+
     def create_contact(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Create a new contact entry."""
+        data = self._clean(data)
         new_id = db_manager.execute_non_query(
             self.DB,
             """INSERT INTO contacts 
@@ -123,6 +135,7 @@ class ContactService:
                 1 if data.get("is_favorite") else 0
             )
         )
+        self._save_extras(new_id, data)
         return self.get_contact(new_id) or {"id": new_id, "first_name": data.get("first_name", "")}
 
     def update_contact(self, contact_id: int, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -130,7 +143,8 @@ class ContactService:
         existing = self.get_contact(contact_id)
         if not existing:
             return None
-
+        data = self._clean(data)
+        existing = self._clean(existing)
         db_manager.execute_non_query(
             self.DB,
             """UPDATE contacts SET
@@ -157,6 +171,7 @@ class ContactService:
                 contact_id
             )
         )
+        self._save_extras(contact_id, data)
         return self.get_contact(contact_id)
 
     def delete_contact(self, contact_id: int) -> bool:
